@@ -1,0 +1,22 @@
+amazon alexa using rpi pico jossa button
+
+kriittinen riskit
+- jos ei saa mikkiä
+muut riskit
+- jos ei saa kaiutinta
+	- näytetään lcd näytöss
+	- näytetään puhelimessa
+- liian monimutkainen
+	- pivot muistiinpanosovellukseksi
+
+komponentit
+- pico
+- cloud (azure speech)
+- puhelinapp
+
+
+ääni mikiltä 
+JOS äänitaso threshold ei ylity, ei lähetetä
+ääni sample -> palvelimelle picolta 
+ääni sample -> aille joka outputtaa ääntä
+output ääni -> ääni toistetaan picolla
