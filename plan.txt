@@ -20,3 +20,5 @@ JOS äänitaso threshold ei ylity, ei lähetetä
 ääni sample -> palvelimelle picolta 
 ääni sample -> aille joka outputtaa ääntä
 output ääni -> ääni toistetaan picolla
+
+ääni codec LC3 sopii työhön.
