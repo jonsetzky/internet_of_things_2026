@@ -1,0 +1,17 @@
+jonku mikkitoteutus
+https://forums.raspberrypi.com/viewtopic.php?t=367001
+	https://docs.micropython.org/en/latest/library/machine.I2S.html
+
+	https://github.com/miketeachman/micropython-i2s-examples
+
+	mikrofonimoduuli INMP441
+
+
+jonku kajaritoteutus
+https://picockpit.com/raspberry-pi/everything-about-sound-output-using-the-pico-w/
+
+cpu halpa äänikoodekki
+https://en.wikipedia.org/wiki/LC3_(codec)
+
+pico datasheet
+https://pip-assets.raspberrypi.com/categories/686-raspberry-pi-pico-w/documents/RP-008312-DS-2-pico-w-datasheet.pdf#page=18.67
