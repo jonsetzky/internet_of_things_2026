@@ -22,3 +22,16 @@ JOS äänitaso threshold ei ylity, ei lähetetä
 output ääni -> ääni toistetaan picolla
 
 ääni codec LC3 sopii työhön.
+
+
+1. näppäin pohjaan niin ääntä äänitetään ja lähetetään palvelimelle, esim. 50ms pätkissä in real time.
+2. näppäin päästetään pois niin äänestä tuotettu teksti annetaan kielimallille.
+3. kielimallin tuottama teksti generoidaan ääneksi ja streamataan picolle. pyritään vaikka siihen, että picolla on kerrallaan maksimissaan 2 sekunnin edestä ääniraitaa.
+
+picolla tehtävää:
+- painikkeen painalluksen tarkastus
+- äänen äänitys ja LC3 enkoodaus
+- LC3:n dekoodaus ja äänen toisto
+
+- design kysymys: halutaanko, että ääntä voidaan äänittää samaan aikaan kun aikaisempaa vastausta ollaan vielä toistamassa
+	- voisi olla esim, että painiketta painamalla toisto cancelataan.
