@@ -1,0 +1,9 @@
+{
+  "additionalFiles": "",
+  "compiler.optimization_flags": "-Os",
+  "customBuildProperties": "",
+  "fqbn": "esp32:esp32:esp32",
+  "hardwareFolders": "C:\\Users\\joona\\AppData\\Local\\Arduino15\\packages\\esp32\\hardware\\esp32\\4.0.0,C:\\Users\\joona\\AppData\\Local\\Arduino15\\packages\\esp32\\hardware\\esp32\\4.0.0",
+  "otherLibrariesFolders": "C:\\Users\\joona\\Documents\\Arduino\\libraries",
+  "sketchLocation": "C:\\Users\\joona\\Documents\\school\\internet_of_things_2026\\pico-jbl-tone\\JblTone_ESP32"
+}

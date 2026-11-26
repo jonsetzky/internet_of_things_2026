@@ -1,0 +1,243 @@
+#include <Arduino.h>
+#line 1 "C:\\Users\\joona\\Documents\\school\\internet_of_things_2026\\pico-jbl-tone\\JblTone_ESP32\\JblTone_ESP32.ino"
+/*
+  JBL Hands-Free for ESP32
+  Plays Korobeiniki (Tetris) and reads JBL mic over Bluetooth HFP.
+  Requires ESP32 Arduino core with BT Classic HFP enabled (esp32:esp32).
+  Board: ESP32 Dev Module (original ESP32, not S2/S3/C3/C6).
+*/
+
+#include <BluetoothA2DPSource.h>
+#include <BluetoothHFP.h>
+#include <HardwareSerial.h>
+
+// --- melody generator (8 kHz, mono) ---
+class Korobeiniki {
+public:
+  explicit Korobeiniki(uint32_t sampleRate = 8000) : sr(sampleRate) {}
+
+  void reset() {
+    note = 0;
+    frame = 0;
+    phase = 0;
+    step = 0;
+  }
+
+  void fill(int16_t *mono, size_t frames) {
+    struct Note { uint16_t hz; uint8_t beats; };
+    static constexpr Note score[] = {
+      {659,2}, {494,1}, {523,1}, {587,2}, {523,1}, {494,1},
+      {440,2}, {440,1}, {523,1}, {659,2}, {587,1}, {523,1},
+      {494,3}, {523,1}, {587,2}, {659,2}, {523,2}, {440,2}, {440,2}, {0,2},
+      {0,1}, {587,2}, {698,1}, {880,2}, {784,1}, {698,1},
+      {659,3}, {523,1}, {659,2}, {587,1}, {523,1},
+      {494,2}, {494,1}, {523,1}, {587,2}, {659,2}, {523,2}, {440,2}, {440,2}, {0,2},
+      {659,4}, {523,4}, {587,4}, {494,4}, {523,4}, {440,4}, {415,4}, {494,4},
+      {659,4}, {523,4}, {587,4}, {494,4}, {523,2}, {659,2}, {880,4}, {0,4},
+    };
+    constexpr uint32_t eighthFrames = 15 * sr / 1000;
+    constexpr uint32_t fadeFrames = 128;
+    for (size_t i = 0; i < frames; ++i) {
+      const auto &n = score[note];
+      const uint32_t len = n.beats * eighthFrames;
+      if (frame == 0) {
+        phase = 0;
+        step = (static_cast<uint64_t>(n.hz) << 32) / sr;
+      }
+      int16_t s = 0;
+      if (n.hz != 0) {
+        const int idx = phase >> 24;
+        const int wave = (idx < 128 ? idx : 255 - idx) * 32 - 2048;
+        const uint32_t edge = (frame < len - 1 - frame) ? frame : len - 1 - frame;
+        const int gain = edge < fadeFrames ? edge : fadeFrames;
+        s = wave * gain / static_cast<int>(fadeFrames);
+        phase += step;
+      }
+      *mono++ = s;
+      if (++frame == len) {
+        frame = 0;
+        note = (note + 1) % (sizeof(score) / sizeof(score[0]));
+      }
+    }
+  }
+
+private:
+  const uint32_t sr;
+  size_t note = 0;
+  uint32_t frame = 0;
+  uint32_t phase = 0;
+  uint32_t step = 0;
+};
+
+// --- mic level ---
+class MicLevel {
+public:
+  void add(int16_t sample) {
+    const int32_t v = sample;
+    sumSq += static_cast<uint32_t>(v * v);
+    ++samples;
+  }
+  uint32_t samples() const { return samples; }
+  double dbfs() const {
+    if (!samples || !sumSq) return -INFINITY;
+    return 10.0 * log10(static_cast<double>(sumSq) / (static_cast<double>(samples) * 1073741824.0));
+  }
+  void clear() { sumSq = 0; samples = 0; }
+private:
+  uint64_t sumSq = 0;
+  uint32_t samples = 0;
+};
+
+// --- globals ---
+constexpr uint8_t rfcommCh = 1;
+constexpr uint8_t codecs[] = {HFP_CODEC_CVSD};
+constexpr uint16_t features = 0; // skip codec negotiation
+constexpr uint32_t reportMs = 1000;
+constexpr uint32_t audioTimeoutMs = 5000;
+
+Korobeiniki melody(8000);
+MicLevel mic;
+BluetoothHFP hfp;
+uint8_t sdpRecord[150];
+hci_con_handle_t acl = HCI_CON_HANDLE_INVALID;
+hci_con_handle_t sco = HCI_CON_HANDLE_INVALID;
+uint32_t lastReport = 0;
+uint32_t audioReqAt = 0;
+bool hadAudio = false;
+bool ready = false;
+
+// --- callbacks ---
+void hfpCb(void *, uint8_t type, uint16_t, uint8_t *pkt, uint16_t sz) {
+  if (type != HCI_EVENT_PACKET || sz < 3) return;
+  const uint8_t evt = hci_event_packet_get_type(pkt);
+  if (evt == HCI_EVENT_HFP_META) {
+    switch (hci_event_hfp_meta_get_subevent_code(pkt)) {
+    case HFP_SUBEVENT_SERVICE_LEVEL_CONNECTION_ESTABLISHED: {
+      if (hfp_subevent_service_level_connection_established_get_status(pkt) != ERROR_CODE_SUCCESS) break;
+      acl = hfp_subevent_service_level_connection_established_get_acl_handle(pkt);
+      Serial.println("HFP connected. Opening hands-free audio...");
+      if (hfp_ag_establish_audio_connection(acl) == ERROR_CODE_SUCCESS) audioReqAt = millis() | 1;
+      break;
+    }
+    case HFP_SUBEVENT_AUDIO_CONNECTION_ESTABLISHED: {
+      audioReqAt = 0;
+      if (hfp_subevent_audio_connection_established_get_status(pkt) != ERROR_CODE_SUCCESS) break;
+      if (hfp_subevent_audio_connection_established_get_negotiated_codec(pkt) != HFP_CODEC_CVSD) {
+        hfp_ag_release_audio_connection(acl);
+        break;
+      }
+      sco = hfp_subevent_audio_connection_established_get_sco_handle(pkt);
+      melody.reset();
+      mic.clear();
+      lastReport = millis();
+      break;
+    }
+    case HFP_SUBEVENT_SERVICE_LEVEL_CONNECTION_RELEASED:
+      acl = HCI_CON_HANDLE_INVALID;
+      [[fallthrough]];
+    case HFP_SUBEVENT_AUDIO_CONNECTION_RELEASED:
+      sco = HCI_CON_HANDLE_INVALID;
+      mic.clear();
+      audioReqAt = 0;
+      break;
+    }
+  }
+}
+
+// --- report ---
+void reportAudio() {
+  bool audio = false;
+  bool timeout = false;
+  char diag[160] = "";
+  {
+    const uint32_t now = millis();
+    audio = sco != HCI_CON_HANDLE_INVALID;
+    if (audioReqAt && now - audioReqAt >= audioTimeoutMs) {
+      audioReqAt = 0;
+      timeout = true;
+    }
+    if (audio && now - lastReport >= 1000) {
+      lastReport = now;
+      if (mic.samples()) {
+        Serial.printf("JBL mic: %.1f dBFS RMS (%lu samples)\n", mic.dbfs(), mic.samples());
+      } else {
+        Serial.println("JBL mic: no valid audio samples this second");
+      }
+      mic.clear();
+    }
+  }
+  if (timeout) {
+    Serial.println("Hands-free audio did not open within 5 s. Press BOOTSEL to retry.");
+  }
+  if (audio != hadAudio) {
+    hadAudio = audio;
+    digitalWrite(LED_BUILTIN, audio ? HIGH : LOW);
+    Serial.println(audio ? "Hands-free audio active: Tetris + JBL mic."
+                         : "Hands-free audio disconnected. Press BOOTSEL to retry.");
+  }
+}
+
+// --- setup ---
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+
+  // Bluetooth HFP Audio Gateway
+  l2cap_init();
+  rfcomm_init();
+  sdp_init();
+  hci_set_sco_voice_setting(0x60); // CVSD 16-bit PCM
+  hfp_ag_init(rfcommCh);
+  hfp_ag_init_supported_features(0);
+  hfp_ag_init_codecs(sizeof(codecs), codecs);
+  hfp_ag_create_sdp_record_with_codecs(sdpRecord, sdp_create_service_record_handle(),
+                                       rfcommCh, "ESP32 JBL Hands-Free", 0, 0,
+                                       sizeof(codecs), codecs);
+  sdp_register_service(sdpRecord);
+  hfp_ag_register_packet_handler(hfpCb);
+  hci_power_control(HCI_POWER_ON);
+
+  ready = true;
+  Serial.println("ESP32 JBL hands-free ready. Press BOOTSEL to pair.");
+}
+
+// --- loop ---
+void loop() {
+  reportAudio();
+
+  if (sco != HCI_CON_HANDLE_INVALID) {
+    const uint16_t pktSize = hci_get_sco_packet_length_for_connection(sco);
+    if (pktSize >= 5 && pktSize <= 3 + 254 && ((pktSize - 3) & 1) == 0) {
+      const size_t frames = (pktSize - 3) / 2;
+      int16_t pcm[128];
+      melody.fill(pcm, frames);
+      hci_reserve_packet_buffer();
+      auto *pkt = hci_get_outgoing_packet_buffer();
+      little_endian_store_16(pkt, 0, sco);
+      pkt[2] = pktSize - 3;
+      for (size_t i = 0; i < frames; ++i) {
+        little_endian_store_16(pkt, 3 + 2 * i, static_cast<uint16_t>(pcm[i]));
+      }
+      hci_send_sco_packet_buffer(pktSize);
+      hci_request_sco_can_send_now_event_for_con_handle(sco);
+    }
+  }
+
+  if (BOOTSEL) {
+    while (BOOTSEL) delay(5);
+    Serial.println("Scanning for JBL Charge 2+ ...");
+    auto devs = BluetoothHCI::scan(BluetoothHCI::any_cod, 8);
+    for (auto &d : devs) {
+      const char *n = d.name();
+      if (strcmp(n, "JBL Charge 2+") == 0 || strcmp(n, "JBL Charge 2 Plus") == 0) {
+        Serial.printf("Connecting hands-free to %s (%s)\n", n, d.addressString());
+        bd_addr_t addr;
+        memcpy(addr, d.address(), sizeof(addr));
+        hfp_ag_establish_service_level_connection(addr);
+        return;
+      }
+    }
+    Serial.println("JBL Charge 2+ not found. Put speaker in pairing mode and retry.");
+  }
+  delay(1);
+}
