@@ -5,7 +5,7 @@
       "label": "ESP32: Build",
       "type": "process",
       "command": "arduino-cli",
-      "args": ["compile", "--fqbn", "esp32:esp32:esp32", "--build-path", "build/esp32", "JblTone_ESP32"],
+      "args": ["compile", "--fqbn", "esp32:esp32:esp32:PartitionScheme=huge_app", "--build-path", "build/esp32", "JblTone_ESP32"],
       "options": {"cwd": "${workspaceFolder}"},
       "group": {"kind": "build", "isDefault": true},
       "problemMatcher": "$gcc"
@@ -14,7 +14,7 @@
       "label": "ESP32: Upload",
       "type": "process",
       "command": "arduino-cli",
-      "args": ["upload", "--fqbn", "esp32:esp32:esp32", "--port", "${input:port}", "--input-dir", "build/esp32", "JblTone_ESP32"],
+      "args": ["upload", "--fqbn", "esp32:esp32:esp32:PartitionScheme=huge_app", "--port", "${input:port}", "--input-dir", "build/esp32", "JblTone_ESP32"],
       "options": {"cwd": "${workspaceFolder}"},
       "problemMatcher": []
     },
