@@ -9,7 +9,6 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "freertos/stream_buffer.h"
-#include "../JblTone/MicLevel.h"
 #include "VoiceAgent.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32)
@@ -39,7 +38,6 @@ constexpr char HeadsetName[] = "Arctis Nova 5";
 const esp_bd_addr_t JblAddress = {0xB8, 0x69, 0xC2, 0x34, 0x86, 0x20};
 
 VoiceAgent voice;
-MicLevel mic;
 portMUX_TYPE audioMux = portMUX_INITIALIZER_UNLOCKED;
 StreamBufferHandle_t sco = nullptr;
 esp_timer_handle_t audioTimer = nullptr;
@@ -49,7 +47,6 @@ bool halfSample = false;
 int16_t previousSample = 0;
 bool bluetoothReady = false;
 bool agentStarted = false;
-uint32_t underruns = 0;
 
 portMUX_TYPE peerMux = portMUX_INITIALIZER_UNLOCKED;
 esp_bd_addr_t target;
@@ -90,9 +87,6 @@ int16_t sampleAt(const uint8_t *pcm) {
 void incoming(const uint8_t *data, uint32_t size) {
   portENTER_CRITICAL(&audioMux);
   const bool wide = wideband;
-  if (!wide) {
-    for (uint32_t i = 0; i + 1 < size; i += 2) mic.add(sampleAt(data + i));
-  }
   portEXIT_CRITICAL(&audioMux);
   if (!wide || size % sizeof(int16_t)) {
     voice.capture(data, size);
@@ -111,7 +105,6 @@ void incoming(const uint8_t *data, uint32_t size) {
       if (halfSample) {
         const int16_t averaged = (static_cast<int32_t>(previousSample) + sample) / 2;
         mono[written++] = averaged;
-        mic.add(averaged);
       } else {
         previousSample = sample;
       }
@@ -124,9 +117,6 @@ void incoming(const uint8_t *data, uint32_t size) {
 
 uint32_t outgoing(uint8_t *data, uint32_t size) {
   if (xStreamBufferBytesAvailable(sco) >= size) return xStreamBufferReceive(sco, data, size, 0);
-  portENTER_CRITICAL(&audioMux);
-  ++underruns;
-  portEXIT_CRITICAL(&audioMux);
   return 0;
 }
 
@@ -169,7 +159,6 @@ void setAudio(esp_hf_audio_state_t state) {
   audio = active;
   wideband = wide;
   halfSample = false;
-  mic = {};
   portEXIT_CRITICAL(&audioMux);
 
   if (active && check("Start SCO audio timer", esp_timer_start_periodic(audioTimer, AudioTickUs))) {
@@ -517,25 +506,6 @@ void pollButton() {
   }
 }
 
-void reportMic() {
-  static uint32_t lastReport = 0;
-  if (millis() - lastReport < 1000) return;
-  lastReport = millis();
-  portENTER_CRITICAL(&audioMux);
-  const MicLevel snapshot = mic;
-  const bool active = audio;
-  const uint32_t emptyPackets = underruns;
-  mic = {};
-  underruns = 0;
-  portEXIT_CRITICAL(&audioMux);
-  if (active && snapshot.samples()) {
-    Serial.printf("Mic %.1f dBFS, %lu samples, %lu empty SCO requests\n", snapshot.dbfs(),
-                  static_cast<unsigned long>(snapshot.samples()), static_cast<unsigned long>(emptyPackets));
-  } else if (active) {
-    Serial.println("Hands-free audio connected; no mic samples received");
-  }
-}
-
 void reportHeap(const char *stage) {
   constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
   Serial.printf("%s: %u bytes internal heap free, largest block %u\n", stage,
@@ -596,6 +566,5 @@ void loop() {
   }
   if (agentStarted) voice.pollWiFi();
   pollButton();
-  reportMic();
   delay(5);
 }
