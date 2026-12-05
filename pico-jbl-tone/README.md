@@ -2,6 +2,35 @@
 
 A Raspberry Pi Pico W or Pico 2 W plays Korobeiniki (the Tetris theme) on a JBL Charge 2+ and reads the JBL microphone simultaneously using the Bluetooth Hands-Free Profile (HFP). Hands-free audio is 8 kHz mono. The Pico prints one RMS level per second in dBFS, which measures the digital signal, not calibrated sound pressure. Mic samples are used only for the level calculation. A plain Pico or Pico 2 cannot run this sketch.
 
+## ESP32 push-to-talk voice agent
+
+Open [`JblTone_ESP32/JblTone_ESP32.ino`](JblTone_ESP32/JblTone_ESP32.ino) in Arduino IDE with Espressif's `esp32` core **4.0.0** and the **ESP_SSLClient 3.1.4** library. Select **ESP32 Dev Module** on an original ESP32 with Bluetooth Classic and at least 4 MB flash. Select **Huge APP** as the partition scheme. The ESP32 uses the microphone and speaker of the connected hands-free device over Bluetooth HFP.
+
+Create `JblTone_ESP32/AgentSecrets.h` with your tester's Worker key. The file is ignored by Git.
+
+```cpp
+#define VOICE_AGENT_DEVICE_KEY "your-device-key"
+```
+
+The sketch joins Wi-Fi once Bluetooth hands-free audio connects. The default is the open `panoulu` network. To use a password-protected network, define both `VOICE_AGENT_WIFI_SSID` and `VOICE_AGENT_WIFI_PASSWORD` in `AgentSecrets.h`. You can also override `VOICE_AGENT_URL` and `VOICE_AGENT_BUTTON_PIN` there. The defaults use the tester's Worker URL and GPIO 0 (the **BOOT** button). The sketch waits for network time and validates the Worker certificate using the public CA roots in `AgentTrust.h`.
+
+From `pico-jbl-tone`, build with Arduino CLI using:
+
+```sh
+arduino-cli lib install ESP_SSLClient@3.1.4
+arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=huge_app --build-path build/esp32 JblTone_ESP32
+```
+
+In VS Code, open the `pico-jbl-tone` folder and run **Tasks: Run Task → ESP32: Serial monitor**. With Arduino CLI on PATH, the equivalent terminal command is `arduino-cli monitor --port COM4 --config baudrate=115200`, substituting your board's port. Close the monitor before uploading.
+
+1. Power on the ESP32 and switch the **Arctis Nova 5** to Bluetooth mode. The ESP32 defaults to the Nova 5 after two seconds. If `VOICE_AGENT_HEADSET_ADDRESS` is set in `AgentSecrets.h`, it first tries that previously paired headset directly. Otherwise it scans by name, and it repeats the search if the headset is unavailable. Use pairing mode the first time. To override the startup choice, use the 115200-baud serial monitor and send `p` for the configured JBL, `s` to start scanning immediately, or `p AA:BB:CC:DD:EE:FF` to connect by address.
+2. Wait for `Hands-free audio ready` and `TLS clock synchronized`. While the board is running, hold **BOOT** and speak. Release **BOOT** to send EOF and fetch the reply. The board logs the session UUID and any HTTP failure. Hold BOOT only after startup because GPIO 0 also selects the bootloader at reset.
+3. If uploads fall more than 5 frames (0.5 seconds of audio) behind, the recording stops and the serial monitor reports the overflow. This queue absorbs slow uploads while you are speaking.
+
+The sketch prefers the 8 kHz CVSD hands-free codec. A rejected audio setup is retried up to three attempts total. You can send `a` to retry audio on the current headset connection. Set `VOICE_AGENT_PREFER_WIDEBAND` to `1` in `AgentSecrets.h` if you want to test the 16 kHz mSBC preference with a compatible headset. The sketch converts between 16 kHz Bluetooth audio and the Worker's 8 kHz audio when mSBC is used.
+
+Audio sent to the Worker is raw 8 kHz mono s16le PCM in 100 ms / 1,600-byte frames. The last upload can be shorter. The sketch reuses HTTPS connections, sends `X-Device-Key`, and polls frame 0 every five seconds until the reply is ready. It requests up to two frames at a time and refills a two-frame reply buffer as space opens.
+
 ## Edit and build in VS Code
 
 Open this folder (`code pico-jbl-tone` from the parent), then edit [`JblTone/JblTone.ino`](JblTone/JblTone.ino) or [`JblTone/Tone.h`](JblTone/Tone.h). The recommended C/C++ extension provides C++ editing support.
