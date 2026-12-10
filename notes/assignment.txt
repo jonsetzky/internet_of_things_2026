@@ -1,0 +1,71 @@
+IoT course project assignment
+Authors: Juuso Kärnä, Joona Granlund, Kalle Korpela
+
+REQUIRED FUNCTIONALITY
+
+The project MUST implement all of the following:
+
+1. Sensor data collection
+   - Collect data from sensors with the Raspberry Pi Pico W.
+
+2. Data processing
+   - Implement data processing on the Pico W.
+
+3. Output control
+   - Control output devices based on processed sensor data.
+   - The result can be displayed with, e.g., an LED, an OLED, or an Android/iOS app.
+
+The project MUST also implement AT LEAST TWO of the following:
+
+1. Wireless connectivity
+   - Implement wireless communication with MQTT or HTTP. Wi-Fi and Bluetooth can be
+     used for wireless connectivity. The Pico W has an onboard Wi-Fi module.
+     Bluetooth requires an external module.
+
+2. Cloud integration
+   - Integrate with cloud platforms such as InfluxDB, MongoDB, AWS IoT or Google.
+
+3. Mobile app
+   - Develop Android/iOS applications for real-time data visualization and control,
+     using an MQTT broker for sending and receiving data. Simple tools like MIT App
+     Inventor can be used for that purpose.
+
+4. Security
+   - Incorporate data encryption.
+
+5. Edge machine learning
+   - Implement edge-based machine learning models on the Pico W.
+
+REPORT STRUCTURE
+
+Introduction
+  Describe the application and which of the above functionalities it implements.
+  Give an overall view of the application area, then zoom in on the particular
+  application you implemented.
+
+Architecture
+  Describe, with illustrations, the application's sensor layer, networking layer
+  and data management layer.
+
+Methods & Tools
+  Give a detailed description of how the system functionality is implemented, along
+  with any libraries, tools and methods used.
+
+Evaluation
+  Describe in detail how you evaluated the application, using selected criteria,
+  for example:
+  - System throughput (e.g. number of messages)
+  - System latency (e.g. network and request processing latency)
+  Design two evaluation scenarios to compare with each other, for example:
+  - Small number vs. large number of messages
+  - Small payload vs. big payload
+
+Results
+  Collect numerical data from the test cases:
+  - Collect logs of container operations
+  - Do a simple analysis for documentation purposes (e.g. plots or graphs)
+
+Discussion
+  Discuss the results of the evaluation. What weaknesses does the application have?
+  In which scenarios does it work well? Return to the application area described in
+  the Introduction and put the results in context.

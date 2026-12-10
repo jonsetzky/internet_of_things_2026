@@ -1,2 +1,6 @@
 .local/
-/app/.env
+/experiments/CloudflareAiTest/.env
+/build/
+__pycache__/
+/.worktrees/
+/.claude/worktrees/

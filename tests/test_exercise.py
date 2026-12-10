@@ -63,7 +63,7 @@ class SensorTests(unittest.TestCase):
                         patch("time.sleep", side_effect=sleep), redirect_stdout(output):
                     with self.assertRaises(KeyboardInterrupt):
                         runpy.run_path(
-                            str(Path(__file__).parents[1] / "legacy" / "exercise1_legacy.py"),
+                            str(Path(__file__).parents[1] / "exercise" / "exercise1_legacy.py"),
                             run_name="__main__",
                         )
                 self.assertIn("Temperature: 25.08 C | Pressure: 1006.53 hPa", output.getvalue())

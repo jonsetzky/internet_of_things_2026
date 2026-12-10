@@ -1,4 +1,0 @@
-{
-  "files.associations": {"*.ino": "cpp"},
-  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/rpipicow/compile_commands.json"
-}

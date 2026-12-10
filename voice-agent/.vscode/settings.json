@@ -1,0 +1,4 @@
+{
+  "files.associations": {"*.ino": "cpp"},
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/esp32/compile_commands.json"
+}
