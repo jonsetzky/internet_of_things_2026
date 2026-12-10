@@ -17,7 +17,7 @@ FRAME_BYTES = SAMPLE_RATE * FRAME_MILLISECONDS // 1000 * SAMPLE_BYTES
 READINESS_INTERVAL = 5.0
 POLL_INTERVAL = 0.5
 PARALLEL_REQUESTS = 4
-LOCAL_KEY_FILE = Path(__file__).resolve().parents[1] / ".local" / "voice-tester-device-key"
+ENV_FILE = Path(__file__).resolve().parents[1] / "worker" / ".env"
 
 
 class AgentError(Exception):
@@ -38,9 +38,14 @@ def configured_device_key(base_url: str):
     if key or base_url.strip().rstrip("/").lower() != DEFAULT_URL:
         return key
     try:
-        return LOCAL_KEY_FILE.read_text(encoding="utf-8-sig").strip()
+        lines = ENV_FILE.read_text(encoding="utf-8-sig").splitlines()
     except FileNotFoundError:
         return ""
+    for line in lines:
+        name, _, value = line.partition("=")
+        if name.strip() == "DEVICE_KEY":
+            return value.strip().strip("\"'")
+    return ""
 
 
 @dataclass(frozen=True)

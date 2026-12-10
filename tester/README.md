@@ -6,7 +6,7 @@ A Windows desktop app that talks to the voice agent Worker through the PC's micr
 
 Double-click `run.cmd`, or run `.\tester\run.cmd` from the repository root. It needs Python on `PATH` and installs `sounddevice` into the ignored `.local` folder on first run.
 
-The Worker expects a device key in the `X-Device-Key` header. For the default Worker, `https://payload-ingest.jkarna23.workers.dev`, the tester reads it from `.local/voice-tester-device-key`. Set `VOICE_TESTER_DEVICE_KEY` to override it or to use another Worker.
+The Worker expects a device key in the `X-Device-Key` header. For the default Worker, `https://payload-ingest.jkarna23.workers.dev`, the tester reads it from the `DEVICE_KEY=` line in `worker/.env` (see the [Worker README](../worker/README.md#device-key)). Set `VOICE_TESTER_DEVICE_KEY` to override it or to use another Worker.
 
 ## Use
 

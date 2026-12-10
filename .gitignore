@@ -4,3 +4,5 @@
 __pycache__/
 /.worktrees/
 /.claude/worktrees/
+/worker/.env
+node_modules/

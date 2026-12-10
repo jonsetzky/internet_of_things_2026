@@ -1,0 +1,40 @@
+// Deploy settings for the live payload-ingest Worker, as of 2026-12-10.
+// The AI and DB bindings are managed in the Cloudflare dashboard, but wrangler cannot keep
+// dashboard bindings, so they must also be listed here to match: a deploy without them
+// would remove them from the Worker.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "payload-ingest",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-11-25",
+  "compatibility_flags": ["python_workers", "disable_python_external_sdk"],
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
+  // Must match Settings > Bindings in the dashboard.
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "payloads",
+      "database_id": "813870da-9afd-4ce8-adcd-6dfc7d944908"
+    }
+  ],
+  // Variables and the DEVICE_KEY secret are set in the Cloudflare dashboard, not here:
+  // keep_vars stops a deploy from deleting them, and deploys never touch secrets.
+  "keep_vars": true
+}
